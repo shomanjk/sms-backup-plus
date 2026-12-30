@@ -12,6 +12,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-30
+
+`versionCode` 1813.
+
+### Added
+
+- Warn when Android 17 hides restricted messages (most RCS chats, some SMS) from
+  the app. Backups used to skip them and still report success. The warning appears
+  on the main screen, after a manual backup, in the sync log, and once as a
+  notification. Tap it for the `adb` command that grants access.
+
+### Changed
+
+- README: describe how RCS backup works and the Android 17 restriction.
+
 ## [0.2.5] - 2026-08-18
 
 `versionCode` 1812.

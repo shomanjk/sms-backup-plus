@@ -15,7 +15,7 @@ public class AppTest {
     }
 
     @Test public void shouldGetVersionCode() throws Exception {
-        assertThat(App.getVersionCode(RuntimeEnvironment.getApplication())).isEqualTo(1812);
+        assertThat(App.getVersionCode(RuntimeEnvironment.getApplication())).isEqualTo(1813);
     }
 
     @Test public void shouldTestOnSDCARD() throws Exception {

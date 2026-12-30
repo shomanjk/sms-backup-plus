@@ -39,6 +39,7 @@ import com.zegoggles.smssync.service.exception.RequiresLoginException;
 import com.zegoggles.smssync.service.exception.RequiresWifiException;
 import com.zegoggles.smssync.service.state.BackupState;
 import com.zegoggles.smssync.service.state.SmsSyncState;
+import com.zegoggles.smssync.utils.RestrictedMessages;
 
 import java.util.Date;
 import java.util.EnumSet;
@@ -60,6 +61,8 @@ import static com.zegoggles.smssync.service.state.SmsSyncState.INITIAL;
 public class SmsBackupService extends ServiceBase {
     private static final int BACKUP_ID = 1;
     private static final int NOTIFICATION_ID_WARNING = 1;
+    // Separate from NOTIFICATION_ID_WARNING, which every backup clears. 2 is used by restore.
+    private static final int NOTIFICATION_ID_RESTRICTED_MESSAGES = 3;
 
     @Nullable private static SmsBackupService service;
     @NonNull private BackupState state = new BackupState();
@@ -119,6 +122,7 @@ public class SmsBackupService extends ServiceBase {
                 legacyCheckConnectivity();
             }
             appLog(R.string.app_log_start_backup, backupType);
+            checkRestrictedMessages(enabledTypes);
             getBackupTask().execute(getBackupConfig(backupType, enabledTypes, getBackupImapStore()));
         } catch (MessagingException e) {
             Log.w(TAG, e);
@@ -143,6 +147,35 @@ public class SmsBackupService extends ServiceBase {
         if (!missing.isEmpty()) {
             throw new MissingPermissionException(missing);
         }
+    }
+
+    /**
+     * Warns when Android hides restricted messages from us. Does not stop the backup, since
+     * unrestricted messages can still be saved. Logs every time, but notifies only once until
+     * access is granted.
+     */
+    private void checkRestrictedMessages(EnumSet<DataType> enabledTypes) {
+        if (!enabledTypes.contains(DataType.SMS) && !enabledTypes.contains(DataType.MMS)) return;
+
+        if (!isRestrictedMessageAccessMissing()) {
+            if (getPreferences().isRestrictedMessagesNotified()) {
+                getPreferences().setRestrictedMessagesNotified(false);
+                getNotifier().cancel(NOTIFICATION_ID_RESTRICTED_MESSAGES);
+            }
+            return;
+        }
+        appLog(R.string.app_log_restricted_messages);
+        if (!getPreferences().isRestrictedMessagesNotified()) {
+            final String text = getString(R.string.restricted_messages_summary);
+            notifyUser(NOTIFICATION_ID_RESTRICTED_MESSAGES, notificationBuilder(stat_sys_warning,
+                getString(R.string.restricted_messages_title), text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text)));
+            getPreferences().setRestrictedMessagesNotified(true);
+        }
+    }
+
+    protected boolean isRestrictedMessageAccessMissing() {
+        return RestrictedMessages.isAccessMissing(getApplicationContext());
     }
 
     private BackupConfig getBackupConfig(BackupType backupType,

@@ -31,6 +31,7 @@ import com.zegoggles.smssync.service.state.RestoreState;
 import com.zegoggles.smssync.service.state.SmsSyncState;
 import com.zegoggles.smssync.service.state.State;
 import com.zegoggles.smssync.utils.Drawables;
+import com.zegoggles.smssync.utils.RestrictedMessages;
 
 import java.text.DateFormat;
 import java.util.Date;
@@ -265,6 +266,10 @@ public class StatusPreference extends Preference implements View.OnClickListener
             text = getQuantityString(R.plurals.status_backup_done_details, backedUpCount, backedUpCount);
         } else if (backedUpCount == 0) {
             text = getString(R.string.status_backup_done_details_noitems);
+        }
+        if (RestrictedMessages.isAccessMissing(getContext())) {
+            final String warning = getString(R.string.restricted_messages_status);
+            text = text == null ? warning : text + "\n\n" + warning;
         }
         syncDetailsLabel.setText(text);
         statusLabel.setText(R.string.status_done);

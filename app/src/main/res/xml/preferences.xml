@@ -12,6 +12,14 @@
             custom:statusError="@color/accent_dark"
     />
 
+    <Preference
+            android:key="restricted_messages_warning"
+            android:persistent="false"
+            android:icon="@android:drawable/ic_dialog_alert"
+            android:title="@string/restricted_messages_title"
+            android:summary="@string/restricted_messages_summary"
+            app:isPreferenceVisible="false"/>
+
     <PreferenceScreen
             android:fragment="com.zegoggles.smssync.activity.fragments.AdvancedSettings$Server"
             android:key="com.zegoggles.smssync.activity.fragments.AdvancedSettings$Server"

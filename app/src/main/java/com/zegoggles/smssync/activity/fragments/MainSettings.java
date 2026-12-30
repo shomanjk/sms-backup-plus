@@ -12,6 +12,7 @@ import androidx.preference.Preference;
 import com.squareup.otto.Subscribe;
 import com.zegoggles.smssync.App;
 import com.zegoggles.smssync.R;
+import com.zegoggles.smssync.activity.Dialogs;
 import com.zegoggles.smssync.activity.IncomingSmsPermissions;
 import com.zegoggles.smssync.activity.events.AccountAddedEvent;
 import com.zegoggles.smssync.activity.events.AccountRemovedEvent;
@@ -19,6 +20,7 @@ import com.zegoggles.smssync.activity.events.AutoBackupSettingsChangedEvent;
 import com.zegoggles.smssync.activity.events.SettingsResetEvent;
 import com.zegoggles.smssync.mail.DataType;
 import com.zegoggles.smssync.preferences.AuthPreferences;
+import com.zegoggles.smssync.utils.RestrictedMessages;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +33,7 @@ import static com.zegoggles.smssync.preferences.Preferences.Keys.REGULAR_TIMEOUT
 import static com.zegoggles.smssync.preferences.Preferences.Keys.WIFI_ONLY;
 
 public class MainSettings extends SMSBackupPreferenceFragment {
+    private static final String RESTRICTED_MESSAGES_WARNING = "restricted_messages_warning";
     private AuthPreferences authPreferences;
 
     @Override
@@ -65,6 +68,7 @@ public class MainSettings extends SMSBackupPreferenceFragment {
     public void onResume() {
         super.onResume();
 
+        updateRestrictedMessagesWarning();
         updateAutoBackupPreferences();
         // Request RECEIVE_* from this fragment when the checkbox turns on so the
         // prompt is not dependant on Otto delivery / SharedPreferences timing.
@@ -82,6 +86,19 @@ public class MainSettings extends SMSBackupPreferenceFragment {
                         }
                     }
                 });
+                return true;
+            }
+        });
+    }
+
+    private void updateRestrictedMessagesWarning() {
+        final Preference warning = findPreference(RESTRICTED_MESSAGES_WARNING);
+        warning.setVisible(RestrictedMessages.isAccessMissing(getContext()));
+        warning.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+            @Override
+            public boolean onPreferenceClick(Preference preference) {
+                new Dialogs.RestrictedMessagesHelp()
+                        .show(getActivity().getSupportFragmentManager(), RESTRICTED_MESSAGES_WARNING);
                 return true;
             }
         });

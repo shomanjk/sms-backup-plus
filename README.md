@@ -156,7 +156,20 @@ separately for phone and calendar access.
 
 ### <a id="RCS-support">Rich Communication Services</a>
 
-[Rich Communication Services](https://en.wikipedia.org/wiki/Rich_Communication_Services) is currently not supported, nor are there any plans to support it.
+[Rich Communication Services](https://en.wikipedia.org/wiki/Rich_Communication_Services) messages are backed up when your messaging app stores them in Android's MMS
+database, as Google Messages does. They are counted as MMS, so keep MMS backup
+enabled. Restoring them is not supported.
+
+On Android 17, most RCS messages (and some SMS) are marked as restricted and
+hidden from backup apps. SMS Backup+ shows a warning when it can't read them.
+There is no setting for this on the phone; grant access from a computer with
+[adb](https://developer.android.com/tools/adb):
+
+    adb shell appops set com.zegoggles.smssync READ_RESTRICTED_MESSAGES allow
+
+You may need to run this again after reinstalling the app. Messages that were
+already skipped are not uploaded automatically.
+
 Rich Communication Services is also known as _RCS_, _Advanced Messaging_, _Advanced Communications_, _joyn_ or _Message+_.
 
 ### <a id="3rdparty">3rd party app integration</a>

@@ -18,6 +18,8 @@ package com.zegoggles.smssync.activity;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.DialogInterface.OnClickListener;
@@ -46,6 +48,7 @@ import com.zegoggles.smssync.activity.events.PerformAction.Actions;
 import com.zegoggles.smssync.activity.events.SettingsResetEvent;
 import com.zegoggles.smssync.tasks.OAuth2CallbackTask;
 import com.zegoggles.smssync.utils.AppLog;
+import com.zegoggles.smssync.utils.RestrictedMessages;
 
 import static android.R.drawable.ic_dialog_alert;
 import static android.R.drawable.ic_dialog_info;
@@ -144,6 +147,28 @@ public class Dialogs {
             final String title = getString(R.string.ui_dialog_invalid_imap_folder_title);
             final String msg = getString(R.string.ui_dialog_invalid_imap_folder_msg);
             return createMessageDialog(title, msg, ic_dialog_alert);
+        }
+    }
+
+    /** Explains how to grant access to messages that Android hides from this app. */
+    public static class RestrictedMessagesHelp extends BaseFragment {
+        @Override @NonNull
+        public Dialog onCreateDialog(Bundle savedInstanceState) {
+            final String command = RestrictedMessages.grantCommand(getContext());
+            return new AlertDialog.Builder(getContext())
+                .setTitle(R.string.restricted_messages_title)
+                .setMessage(getString(R.string.ui_dialog_restricted_messages_msg, command))
+                .setIcon(ic_dialog_alert)
+                .setPositiveButton(ok, null)
+                .setNeutralButton(R.string.ui_dialog_restricted_messages_copy, new OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        final ClipboardManager clipboard = (ClipboardManager)
+                                getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                        clipboard.setPrimaryClip(ClipData.newPlainText("adb", command));
+                    }
+                })
+                .create();
         }
     }
 
