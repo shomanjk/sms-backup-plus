@@ -25,7 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- README: describe how RCS backup works and the Android 17 restriction.
+- README, Welcome, About, and ROADMAP: describe how RCS backup works and the
+  Android 17 restriction. Device verification so far was on Android 16.
 
 ## [0.2.5] - 2026-08-18
 

@@ -9,6 +9,10 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
+import com.zegoggles.smssync.mail.DataType;
+
+import java.util.Set;
+
 import static com.zegoggles.smssync.App.TAG;
 
 /**
@@ -48,6 +52,11 @@ public class RestrictedMessages {
             Log.w(TAG, "cannot check " + OP, e);
             return false;
         }
+    }
+
+    /** Whether hidden messages matter for these backup types; call logs are not restricted. */
+    public static boolean affects(@NonNull Set<DataType> enabledTypes) {
+        return enabledTypes.contains(DataType.SMS) || enabledTypes.contains(DataType.MMS);
     }
 
     public static String grantCommand(@NonNull Context context) {

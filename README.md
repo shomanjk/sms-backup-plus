@@ -3,7 +3,7 @@
 [![CI](https://github.com/shomanjk/sms-backup-plus/actions/workflows/ci.yml/badge.svg)](https://github.com/shomanjk/sms-backup-plus/actions/workflows/ci.yml)
 
 > [!NOTE]
-> **This is an unofficial maintained fork.** It is not affiliated with [jberkel](https://github.com/jberkel) or [henrichg](https://github.com/henrichg). Automatic backup uses WorkManager and has been verified on the maintainer's device; some OEM battery savers can still delay background jobs.
+> **This is an unofficial maintained fork.** It is not affiliated with [jberkel](https://github.com/jberkel) or [henrichg](https://github.com/henrichg). Automatic backup uses WorkManager and has been verified on the maintainer's device on Android 16; some OEM battery savers can still delay background jobs. **On Android 17, most RCS messages are skipped unless you allow access with a one-time `adb` command** (see [RCS](#RCS-support)).
 
 ## Fork lineage
 

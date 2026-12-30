@@ -44,6 +44,7 @@ See [ROADMAP.md](ROADMAP.md). Priority order:
 3. Harden for Android 14/15 (remaining OEM / Doze / restricted-settings testing)
 
 Do **not** claim auto-backup is reliable on every OEM until Phase 3 device checks are done.
+Do **not** claim RCS backup works on Android 17 without the `READ_RESTRICTED_MESSAGES` app-op (adb only).
 
 ## Hot files
 

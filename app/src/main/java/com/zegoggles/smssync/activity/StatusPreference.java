@@ -267,7 +267,8 @@ public class StatusPreference extends Preference implements View.OnClickListener
         } else if (backedUpCount == 0) {
             text = getString(R.string.status_backup_done_details_noitems);
         }
-        if (RestrictedMessages.isAccessMissing(getContext())) {
+        if (RestrictedMessages.affects(preferences.getDataTypePreferences().enabled())
+                && RestrictedMessages.isAccessMissing(getContext())) {
             final String warning = getString(R.string.restricted_messages_status);
             text = text == null ? warning : text + "\n\n" + warning;
         }

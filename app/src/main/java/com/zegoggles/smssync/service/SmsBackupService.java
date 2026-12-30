@@ -155,7 +155,7 @@ public class SmsBackupService extends ServiceBase {
      * access is granted.
      */
     private void checkRestrictedMessages(EnumSet<DataType> enabledTypes) {
-        if (!enabledTypes.contains(DataType.SMS) && !enabledTypes.contains(DataType.MMS)) return;
+        if (!RestrictedMessages.affects(enabledTypes)) return;
 
         if (!isRestrictedMessageAccessMissing()) {
             if (getPreferences().isRestrictedMessagesNotified()) {

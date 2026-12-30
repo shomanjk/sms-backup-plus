@@ -18,7 +18,7 @@ Completion criteria:
 - [x] Unit suite green (`BackupJobsTest`, `SmsBackupWorkerTest`, full `./gradlew test`).
 - [x] Emulator smoke: install/launch, WorkManager SystemJobService + ContentUri jobs present.
 - [x] Physical-device confirmation: RCS/non-`SMS_RECEIVED` incoming, reboot, Doze / OEM battery limits.
-  Maintainer Samsung SM-S936U (Android 16): incoming + regular WorkManager backups running reliably over weeks (2026-07 through 2026-08). Other OEMs still vary (Phase 3).
+  Maintainer Samsung SM-S936U (Android 16): incoming + regular WorkManager backups running reliably over weeks (2026-07 through 2026-08). Other OEMs still vary, and Android 17 restricts RCS access (Phase 3).
 
 Phase 2 code + maintainer device checks are done. Broader OEM/Doze claims wait on Phase 3.
 
@@ -29,6 +29,8 @@ Phase 2 code + maintainer device checks are done. Broader OEM/Doze claims wait o
 - [x] `POST_NOTIFICATIONS` runtime request (optional; non-blocking if denied).
 - [x] FGS `dataSync` + typed FGS permission (already present).
 - [x] Calendar `CALENDAR_DISPLAY_NAME` for Android 15+ list population.
+- [x] Warn when Android 17 hides restricted messages (most RCS chats, some SMS) from backups.
+- [ ] Android 17 device confirmation: warning UI, and automatic RCS backup once `READ_RESTRICTED_MESSAGES` is allowed.
 - Audit remaining exact-alarm UX (permission currently unused after WorkManager).
 - Validate restricted-settings / battery optimization on clean installs and upgrades.
 - Test battery optimization, Doze, reboot, connectivity changes, and long-running backups on Android 14 and 15.

@@ -1,9 +1,13 @@
 package com.zegoggles.smssync.utils;
 
+import com.zegoggles.smssync.mail.DataType;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+
+import java.util.EnumSet;
 
 import static android.app.AppOpsManager.MODE_ALLOWED;
 import static android.app.AppOpsManager.MODE_DEFAULT;
@@ -31,6 +35,13 @@ public class RestrictedMessagesTest {
         assertThat(RestrictedMessages.isAccessMissing(37, op -> {
             throw new SecurityException();
         })).isFalse();
+    }
+
+    @Test public void affectsMessagesButNotCallLogs() {
+        assertThat(RestrictedMessages.affects(EnumSet.of(DataType.SMS))).isTrue();
+        assertThat(RestrictedMessages.affects(EnumSet.of(DataType.MMS, DataType.CALLLOG))).isTrue();
+        assertThat(RestrictedMessages.affects(EnumSet.of(DataType.CALLLOG))).isFalse();
+        assertThat(RestrictedMessages.affects(EnumSet.noneOf(DataType.class))).isFalse();
     }
 
     @Test public void grantCommandTargetsThisPackage() {

@@ -93,7 +93,8 @@ public class MainSettings extends SMSBackupPreferenceFragment {
 
     private void updateRestrictedMessagesWarning() {
         final Preference warning = findPreference(RESTRICTED_MESSAGES_WARNING);
-        warning.setVisible(RestrictedMessages.isAccessMissing(getContext()));
+        warning.setVisible(RestrictedMessages.affects(preferences.getDataTypePreferences().enabled())
+                && RestrictedMessages.isAccessMissing(getContext()));
         warning.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
             @Override
             public boolean onPreferenceClick(Preference preference) {
