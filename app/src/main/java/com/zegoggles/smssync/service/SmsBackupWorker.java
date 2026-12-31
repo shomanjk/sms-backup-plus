@@ -48,7 +48,11 @@ import static com.zegoggles.smssync.service.CancelEvent.Origin.SYSTEM;
  * worker alive until the backup has finished.
  */
 public class SmsBackupWorker extends ListenableWorker {
+    /** Quick retries (30s, 1, 2, 4 minutes) before a failed REGULAR backup waits for its next interval. */
+    static final int MAX_REGULAR_RETRIES = 4;
+
     @Nullable private CallbackToFutureAdapter.Completer<Result> completer;
+    private boolean backupStarted;
     @Nullable private String backupType;
     @Nullable private SmsBackupService backupService;
 
@@ -71,16 +75,22 @@ public class SmsBackupWorker extends ListenableWorker {
                 getBackupJobs().scheduleContentTriggerJob();
                 getBackupJobs().scheduleIncoming();
                 complete(Result.success());
-            } else if (shouldRun()) {
+            } else if (!shouldRun()) {
+                Log.d(TAG, "skipping run");
+                complete(Result.success());
+            } else if (isBusy()) {
+                // Do not wait for the other operation: Android would stop this job at its time
+                // limit. Retry, since a running backup does not include newer messages.
+                Log.d(TAG, "backup or restore already running, retrying later");
+                complete(Result.retry());
+            } else {
                 // Register the worker before handleIntent so synchronous FINISHED/ERROR
                 // transitions are not missed. SmsBackupService.onCreate still registers the
                 // service for AppLog + scheduleNextBackup; destroy is deferred in complete()
                 // so the service can handle this same bus event first.
                 App.register(this);
+                backupStarted = true;
                 startBackup(backupType);
-            } else {
-                Log.d(TAG, "skipping run");
-                complete(Result.success());
             }
             return "SmsBackupWorker:" + backupType;
         });
@@ -95,6 +105,7 @@ public class SmsBackupWorker extends ListenableWorker {
         SmsBackupService service = new SmsBackupService();
         service.attachBaseContext(getApplicationContext());
         service.onCreate();
+        service.setRunAttemptCount(getRunAttemptCount());
         backupService = service;
         service.handleIntent(new Intent(backupType));
     }
@@ -102,6 +113,9 @@ public class SmsBackupWorker extends ListenableWorker {
     /**
      * Called when WorkManager interrupts the running work, most likely because the runtime
      * constraints are no longer satisfied. The backup must stop execution.
+     *
+     * <p>{@link CancelEvent} reaches every running backup and restore, so it is only posted
+     * while the backup started by this worker is still running.
      */
     @Override
     public void onStopped() {
@@ -109,7 +123,9 @@ public class SmsBackupWorker extends ListenableWorker {
         // WorkManager may call this off the main thread; Otto's default bus rejects that.
         new Handler(Looper.getMainLooper()).post(new Runnable() {
             @Override public void run() {
-                App.post(new CancelEvent(SYSTEM));
+                if (backupStarted && completer != null) {
+                    App.post(new CancelEvent(SYSTEM));
+                }
             }
         });
     }
@@ -119,7 +135,7 @@ public class SmsBackupWorker extends ListenableWorker {
         if (!state.isFinished() || state.backupType == null || !state.backupType.name().equals(backupType)) {
             return;
         }
-        final boolean needsReschedule = state.isError() && !state.isPermissionException();
+        final boolean needsReschedule = shouldRetry(state, getRunAttemptCount());
         if (LOCAL_LOGV) {
             Log.v(TAG, "backupStateChanged finished(isError=" + state.isError() + ", needsReschedule=" + needsReschedule + ")");
         }
@@ -152,6 +168,22 @@ public class SmsBackupWorker extends ListenableWorker {
             Log.w(TAG, "error destroying SmsBackupService", e);
         }
         backupService = null;
+    }
+
+    /**
+     * REGULAR backups run again at their next interval anyway, so they only get a few quick
+     * retries, and none for login problems. Other types have no later run to fall back on.
+     */
+    static boolean shouldRetry(BackupState state, int runAttemptCount) {
+        if (!state.isError() || state.isPermissionException()) {
+            return false;
+        }
+        return state.backupType != REGULAR ||
+            (!state.isAuthException() && runAttemptCount < MAX_REGULAR_RETRIES);
+    }
+
+    protected boolean isBusy() {
+        return SmsBackupService.isBackupActive() || !SmsRestoreService.isServiceIdle();
     }
 
     private boolean shouldRun() {

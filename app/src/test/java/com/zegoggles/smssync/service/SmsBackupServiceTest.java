@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.res.Resources;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.os.Looper;
 import androidx.core.app.NotificationCompat;
 import android.telephony.TelephonyManager;
 import com.fsck.k9.mail.MessagingException;
@@ -17,6 +18,7 @@ import com.zegoggles.smssync.service.exception.BackupDisabledException;
 import com.zegoggles.smssync.service.exception.NoConnectionException;
 import com.zegoggles.smssync.service.exception.RequiresLoginException;
 import com.zegoggles.smssync.service.exception.RequiresWifiException;
+import com.zegoggles.smssync.service.state.BackupState;
 import com.zegoggles.smssync.service.state.SmsSyncState;
 import org.junit.After;
 import org.junit.Before;
@@ -33,12 +35,15 @@ import org.robolectric.shadows.ShadowWifiManager;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static com.google.common.truth.Truth.assertThat;
 import static com.zegoggles.smssync.service.BackupType.MANUAL;
 import static com.zegoggles.smssync.service.BackupType.REGULAR;
 import static org.mockito.Matchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyZeroInteractions;
 import static org.mockito.Mockito.when;
@@ -186,6 +191,61 @@ public class SmsBackupServiceTest {
 
         assertThat(shadowOf(service).isStoppedBySelf()).isTrue();
         assertThat(shadowOf(service).isForegroundStopped()).isTrue();
+    }
+
+    @Test public void shouldLeaveQuickRetryOfRegularBackupToWorkManager() throws Exception {
+        service.setRunAttemptCount(0);
+        shadowConnectivityManager.setActiveNetworkInfo(null);
+        service.handleIntent(new Intent(REGULAR.name()));
+
+        assertThat(service.getState().exception).isInstanceOf(NoConnectionException.class);
+        verify(backupJobs, never()).scheduleRegular();
+    }
+
+    @Test public void shouldScheduleNextRegularBackupWhenQuickRetriesAreUsedUp() throws Exception {
+        service.setRunAttemptCount(SmsBackupWorker.MAX_REGULAR_RETRIES);
+        shadowConnectivityManager.setActiveNetworkInfo(null);
+        service.handleIntent(new Intent(REGULAR.name()));
+
+        verify(backupJobs).scheduleRegular();
+    }
+
+    @Test public void shouldNotQueueSecondBackupWhileAnotherInstanceIsBackingUp() throws Exception {
+        final CountDownLatch finish = new CountDownLatch(1);
+        final BackupTask running = new BackupTask(service, null, null, null, null, null, null, null) {
+            @Override protected BackupState doInBackground(BackupConfig... params) {
+                try {
+                    finish.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                }
+                return null;
+            }
+        };
+        final SmsBackupService other = new SmsBackupService() {
+            @Override public Context getApplicationContext() { return RuntimeEnvironment.application; }
+            @Override public Resources getResources() { return getApplicationContext().getResources(); }
+            @Override protected BackupTask getBackupTask() { return running; }
+            @Override protected Preferences getPreferences() { return preferences; }
+            @Override public int checkPermission(String permission, int pid, int uid) { return PERMISSION_GRANTED; }
+            @Override protected AuthPreferences getAuthPreferences() { return authPreferences; }
+        };
+        try {
+            other.handleIntent(new Intent(MANUAL.name()));
+            assertThat(SmsBackupService.isBackupActive()).isTrue();
+
+            service.handleIntent(new Intent(REGULAR.name()));
+
+            verify(backupTask, never()).execute(any(BackupConfig.class));
+            assertThat(shadowOf(service).isStoppedBySelf()).isTrue();
+        } finally {
+            finish.countDown();
+            // Let the task finish, so that it does not look active to other tests.
+            for (int i = 0; i < 100 && SmsBackupService.isBackupActive(); i++) {
+                Thread.sleep(20);
+                shadowOf(Looper.getMainLooper()).idle();
+            }
+        }
+        assertThat(SmsBackupService.isBackupActive()).isFalse();
     }
 
     @Test public void shouldCheckForValidStore() throws Exception {

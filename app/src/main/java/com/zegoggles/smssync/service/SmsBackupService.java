@@ -17,6 +17,7 @@
 package com.zegoggles.smssync.service;
 
 import android.content.Intent;
+import android.os.AsyncTask;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -65,6 +66,12 @@ public class SmsBackupService extends ServiceBase {
     private static final int NOTIFICATION_ID_RESTRICTED_MESSAGES = 3;
 
     @Nullable private static SmsBackupService service;
+    // Shared by all instances: SmsBackupWorker creates its own SmsBackupService, whose state
+    // knows nothing about a backup started by another instance.
+    @Nullable private static BackupTask activeTask;
+    @Nullable private BackupTask task;
+    // Set by SmsBackupWorker. By default no retry is expected from WorkManager.
+    private int runAttemptCount = SmsBackupWorker.MAX_REGULAR_RETRIES;
     @NonNull private BackupState state = new BackupState();
 
     @Override @NonNull
@@ -83,7 +90,8 @@ public class SmsBackupService extends ServiceBase {
     public void onDestroy() {
         super.onDestroy();
         if (LOCAL_LOGV) Log.v(TAG, "SmsBackupService#onDestroy(state=" + getState() + ")");
-        service = null;
+        if (service == this) service = null;
+        if (!isBackupActive()) activeTask = null;
     }
 
     @Override
@@ -99,10 +107,14 @@ public class SmsBackupService extends ServiceBase {
 
         appLog(R.string.app_log_backup_requested, getString(backupType.resId));
         // Only start a backup if there's no other operation going on at this time.
-        if (!isWorking() && SmsRestoreService.isServiceIdle()) {
+        if (!isWorking() && !isBackupActive() && SmsRestoreService.isServiceIdle()) {
             backup(backupType);
         } else {
             appLog(R.string.app_log_skip_backup_already_running);
+            if (isBackupActive() && activeTask != task) {
+                // Another instance owns the running backup, so this one has nothing left to do.
+                stopSelf();
+            }
         }
     }
 
@@ -123,7 +135,10 @@ public class SmsBackupService extends ServiceBase {
             }
             appLog(R.string.app_log_start_backup, backupType);
             checkRestrictedMessages(enabledTypes);
-            getBackupTask().execute(getBackupConfig(backupType, enabledTypes, getBackupImapStore()));
+            final BackupConfig config = getBackupConfig(backupType, enabledTypes, getBackupImapStore());
+            task = getBackupTask();
+            activeTask = task;
+            task.execute(config);
         } catch (MessagingException e) {
             Log.w(TAG, e);
             moveToState(state.transition(ERROR, e));
@@ -330,6 +345,10 @@ public class SmsBackupService extends ServiceBase {
         if (state.backupType != REGULAR) {
             return;
         }
+        if (SmsBackupWorker.shouldRetry(state, runAttemptCount)) {
+            // scheduleRegular() would replace the retry that WorkManager is about to schedule.
+            return;
+        }
         getBackupJobs().scheduleRegular();
 
         final int nextInSeconds = getPreferences().getRegularTimeoutSecs();
@@ -361,6 +380,15 @@ public class SmsBackupService extends ServiceBase {
 
     protected BackupJobs getBackupJobs() {
         return new BackupJobs(this);
+    }
+
+    void setRunAttemptCount(int runAttemptCount) {
+        this.runAttemptCount = runAttemptCount;
+    }
+
+    /** @return true while any instance of this service is running a backup */
+    static boolean isBackupActive() {
+        return activeTask != null && activeTask.getStatus() == AsyncTask.Status.RUNNING;
     }
 
     public static boolean isServiceWorking() {
