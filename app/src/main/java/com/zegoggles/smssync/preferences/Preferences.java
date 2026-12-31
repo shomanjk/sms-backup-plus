@@ -103,7 +103,8 @@ public class Preferences {
         SMS_DEFAULT_PACKAGE_CHANGE_SEEN("sms_default_package_change_seen"),
         USE_OLD_SCHEDULER("use_old_scheduler"),
         DARK_THEME("dark_theme"),
-        EMAIL_ADDRESS_STYLE("email_address_style");
+        EMAIL_ADDRESS_STYLE("email_address_style"),
+        RESTRICTED_MESSAGES_NOTIFIED("restricted_messages_notified");
 
         public final String key;
         Keys(String key) {
@@ -260,6 +261,15 @@ public class Preferences {
 
     public boolean isNotificationEnabled() {
         return preferences.getBoolean(NOTIFICATIONS.key, false);
+    }
+
+    /** Whether the user was already notified that restricted messages can't be read. */
+    public boolean isRestrictedMessagesNotified() {
+        return preferences.getBoolean(Keys.RESTRICTED_MESSAGES_NOTIFIED.key, false);
+    }
+
+    public void setRestrictedMessagesNotified(boolean notified) {
+        preferences.edit().putBoolean(Keys.RESTRICTED_MESSAGES_NOTIFIED.key, notified).apply();
     }
 
     public boolean confirmAction() {

@@ -13,7 +13,9 @@
       <a href="https://github.com/jberkel">jberkel</a> or
       <a href="https://github.com/henrichg">henrichg</a>.
       Automatic backup uses WorkManager. Some OEM battery savers can still
-      delay background jobs.</p>
+      delay background jobs. On Android 17, most RCS messages are skipped
+      unless you allow access with an <code>adb</code> command; the app shows
+      a warning when this is needed.</p>
 
     <p>
       <small>Upstream author:
@@ -28,6 +30,9 @@
 
     <h3>New in this release:</h3>
     <ul class="news">
+      <li>0.2.6 — Warns when Android 17 hides restricted messages (most RCS
+        chats, some SMS) from backups, and shows the <code>adb</code> command
+        that allows access.</li>
       <li>0.2.5 — Dropped the in-app “experimental / not ready for daily use”
         warnings after device testing. Still an unofficial fork, not affiliated
         with jberkel or henrichg.</li>

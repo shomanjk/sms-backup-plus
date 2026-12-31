@@ -19,7 +19,7 @@ Guidance for AI agents and humans working in this repository.
 **Current app identity**
 
 - `applicationId`: `com.zegoggles.smssync` (same as Play / henrichg — sideload requires uninstall; signatures differ)
-- `versionName`: `0.2.5` / `versionCode`: `1812` (fork SemVer; independent of upstream)
+- `versionName`: `0.2.6` / `versionCode`: `1813` (fork SemVer; independent of upstream)
 - `minSdkVersion`: `24` (Android 7+)
 - `compileSdk`: `36` / `targetSdkVersion`: `35`
 
@@ -44,6 +44,7 @@ See [ROADMAP.md](ROADMAP.md). Priority order:
 3. Harden for Android 14/15 (remaining OEM / Doze / restricted-settings testing)
 
 Do **not** claim auto-backup is reliable on every OEM until Phase 3 device checks are done.
+Do **not** claim RCS backup works on Android 17 without the `READ_RESTRICTED_MESSAGES` app-op (adb only).
 
 ## Hot files
 
