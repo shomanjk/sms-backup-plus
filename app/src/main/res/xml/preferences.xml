@@ -12,6 +12,14 @@
             custom:statusError="@color/accent_dark"
     />
 
+    <Preference
+            android:key="restricted_messages_warning"
+            android:persistent="false"
+            android:icon="@android:drawable/ic_dialog_alert"
+            android:title="@string/restricted_messages_title"
+            android:summary="@string/restricted_messages_summary"
+            app:isPreferenceVisible="false"/>
+
     <PreferenceScreen
             android:fragment="com.zegoggles.smssync.activity.fragments.AdvancedSettings$Server"
             android:key="com.zegoggles.smssync.activity.fragments.AdvancedSettings$Server"
@@ -206,12 +214,6 @@
                 android:key="third_party_integration"
                 android:title="@string/ui_third_party_integration_label"
                 android:summary="@string/ui_third_party_integration_desc"
-                android:defaultValue="false"/>
-
-        <CheckBoxPreference
-                android:key="use_old_scheduler"
-                android:title="@string/pref_use_old_scheduler"
-                android:summary="@string/pref_use_old_scheduler_summary"
                 android:defaultValue="false"/>
     </PreferenceScreen>
 

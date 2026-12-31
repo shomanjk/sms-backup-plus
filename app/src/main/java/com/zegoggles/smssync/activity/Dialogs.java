@@ -18,6 +18,8 @@ package com.zegoggles.smssync.activity;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.DialogInterface.OnClickListener;
@@ -29,6 +31,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatDialogFragment;
+import androidx.core.os.BundleCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
@@ -45,12 +48,12 @@ import com.zegoggles.smssync.activity.events.PerformAction.Actions;
 import com.zegoggles.smssync.activity.events.SettingsResetEvent;
 import com.zegoggles.smssync.tasks.OAuth2CallbackTask;
 import com.zegoggles.smssync.utils.AppLog;
+import com.zegoggles.smssync.utils.RestrictedMessages;
 
 import static android.R.drawable.ic_dialog_alert;
 import static android.R.drawable.ic_dialog_info;
 import static android.R.string.cancel;
 import static android.R.string.ok;
-import static android.R.string.yes;
 import static android.content.DialogInterface.BUTTON_NEGATIVE;
 import static com.zegoggles.smssync.activity.MainActivity.REQUEST_WEB_AUTH;
 import static com.zegoggles.smssync.activity.events.PerformAction.Actions.Backup;
@@ -147,6 +150,28 @@ public class Dialogs {
         }
     }
 
+    /** Explains how to grant access to messages that Android hides from this app. */
+    public static class RestrictedMessagesHelp extends BaseFragment {
+        @Override @NonNull
+        public Dialog onCreateDialog(Bundle savedInstanceState) {
+            final String command = RestrictedMessages.grantCommand(getContext());
+            return new AlertDialog.Builder(getContext())
+                .setTitle(R.string.restricted_messages_title)
+                .setMessage(getString(R.string.ui_dialog_restricted_messages_msg, command))
+                .setIcon(ic_dialog_alert)
+                .setPositiveButton(ok, null)
+                .setNeutralButton(R.string.ui_dialog_restricted_messages_copy, new OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        final ClipboardManager clipboard = (ClipboardManager)
+                                getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                        clipboard.setPrimaryClip(ClipData.newPlainText("adb", command));
+                    }
+                })
+                .create();
+        }
+    }
+
     public static class VersionNotes extends BaseFragment {
         static final String FIRST_INSTALL = "first_install";
         private static final String FORK_README_URL =
@@ -191,6 +216,7 @@ public class Dialogs {
             final Activity activity = getActivity();
             if (activity instanceof MainActivity) {
                 ((MainActivity) activity).requestIncomingSmsPermissionsIfNeeded();
+                ((MainActivity) activity).requestNotificationPermissionIfNeeded();
             }
         }
     }
@@ -322,12 +348,12 @@ public class Dialogs {
                     .setTitle(R.string.status_unknown_error)
                     .setIcon(ic_dialog_alert)
                     .setMessage(R.string.ui_dialog_account_manager_token_error)
-                    .setPositiveButton(yes, new OnClickListener() {
+                    .setPositiveButton(ok, new OnClickListener() {
                         public void onClick(DialogInterface dialog, int which) {
                             App.post(new FallbackAuthEvent(false));
                         }
                     })
-                    .setNegativeButton(android.R.string.no, null)
+                    .setNegativeButton(cancel, null)
                     .create();
         }
     }
@@ -343,7 +369,7 @@ public class Dialogs {
                 .setNegativeButton(cancel, null)
                 .setPositiveButton(ok, new OnClickListener() {
                     public void onClick(DialogInterface dialog, int which) {
-                        final Intent intent = getArguments().getParcelable(INTENT);
+                        final Intent intent = BundleCompat.getParcelable(getArguments(), INTENT, Intent.class);
                         getActivity().startActivityForResult(intent, REQUEST_WEB_AUTH);
                     }
                 }).create();

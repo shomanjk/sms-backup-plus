@@ -23,8 +23,6 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import android.text.format.DateFormat;
 import android.util.Log;
-import com.firebase.jobdispatcher.Job;
-import com.firebase.jobdispatcher.JobTrigger;
 import com.fsck.k9.mail.MessagingException;
 import com.squareup.otto.Produce;
 import com.squareup.otto.Subscribe;
@@ -41,6 +39,7 @@ import com.zegoggles.smssync.service.exception.RequiresLoginException;
 import com.zegoggles.smssync.service.exception.RequiresWifiException;
 import com.zegoggles.smssync.service.state.BackupState;
 import com.zegoggles.smssync.service.state.SmsSyncState;
+import com.zegoggles.smssync.utils.RestrictedMessages;
 
 import java.util.Date;
 import java.util.EnumSet;
@@ -62,6 +61,8 @@ import static com.zegoggles.smssync.service.state.SmsSyncState.INITIAL;
 public class SmsBackupService extends ServiceBase {
     private static final int BACKUP_ID = 1;
     private static final int NOTIFICATION_ID_WARNING = 1;
+    // Separate from NOTIFICATION_ID_WARNING, which every backup clears. 2 is used by restore.
+    private static final int NOTIFICATION_ID_RESTRICTED_MESSAGES = 3;
 
     @Nullable private static SmsBackupService service;
     @NonNull private BackupState state = new BackupState();
@@ -115,11 +116,13 @@ public class SmsBackupService extends ServiceBase {
             checkPermissions(enabledTypes);
             if (backupType != SKIP) {
                 checkCredentials();
-                if (getPreferences().isUseOldScheduler()) {
-                    legacyCheckConnectivity();
-                }
+                // Always check connectivity in-process. WorkManager jobs intentionally
+                // omit network constraints (OEM JobScheduler CONNECTIVITY false-negatives /
+                // connectivity-job batching); wifi-only is enforced here.
+                legacyCheckConnectivity();
             }
             appLog(R.string.app_log_start_backup, backupType);
+            checkRestrictedMessages(enabledTypes);
             getBackupTask().execute(getBackupConfig(backupType, enabledTypes, getBackupImapStore()));
         } catch (MessagingException e) {
             Log.w(TAG, e);
@@ -144,6 +147,35 @@ public class SmsBackupService extends ServiceBase {
         if (!missing.isEmpty()) {
             throw new MissingPermissionException(missing);
         }
+    }
+
+    /**
+     * Warns when Android hides restricted messages from us. Does not stop the backup, since
+     * unrestricted messages can still be saved. Logs every time, but notifies only once until
+     * access is granted.
+     */
+    private void checkRestrictedMessages(EnumSet<DataType> enabledTypes) {
+        if (!RestrictedMessages.affects(enabledTypes)) return;
+
+        if (!isRestrictedMessageAccessMissing()) {
+            if (getPreferences().isRestrictedMessagesNotified()) {
+                getPreferences().setRestrictedMessagesNotified(false);
+                getNotifier().cancel(NOTIFICATION_ID_RESTRICTED_MESSAGES);
+            }
+            return;
+        }
+        appLog(R.string.app_log_restricted_messages);
+        if (!getPreferences().isRestrictedMessagesNotified()) {
+            final String text = getString(R.string.restricted_messages_summary);
+            notifyUser(NOTIFICATION_ID_RESTRICTED_MESSAGES, notificationBuilder(stat_sys_warning,
+                getString(R.string.restricted_messages_title), text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text)));
+            getPreferences().setRestrictedMessagesNotified(true);
+        }
+    }
+
+    protected boolean isRestrictedMessageAccessMissing() {
+        return RestrictedMessages.isAccessMissing(getApplicationContext());
     }
 
     private BackupConfig getBackupConfig(BackupType backupType,
@@ -221,8 +253,17 @@ public class SmsBackupService extends ServiceBase {
             appLogDebug(state.toString());
             appLog(state.isCanceled() ? R.string.app_log_backup_canceled : R.string.app_log_backup_finished);
             scheduleNextBackup(state);
-            stopForeground(true);
-            stopSelf();
+            try {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+                stopSelf();
+            } catch (RuntimeException e) {
+                // Some OEM builds throw from stopForeground()/stopSelf() when this service
+                // instance wasn't started through the normal system lifecycle (e.g. the
+                // WorkManager-driven backup path in SmsBackupWorker). The backup itself has
+                // already completed/been scheduled above; don't let notification cleanup
+                // crash the whole process.
+                Log.w(TAG, "error stopping foreground service", e);
+            }
         }
     }
 
@@ -236,7 +277,15 @@ public class SmsBackupService extends ServiceBase {
                     getString(getAuthPreferences().useXOAuth() ? R.string.status_auth_failure_details_xoauth : R.string.status_auth_failure_details_plain)));
             }
         } else if (state.isConnectivityError()) {
-            appLog(R.string.app_log_backup_failed_connectivity, state.getDetailedErrorMessage(getResources()));
+            // Append exception detail outside the translated template so locales that
+            // override app_log_backup_failed_connectivity without a format placeholder
+            // still keep diagnostics in sms_backup_plus.log.
+            final String detail = state.getDetailedErrorMessage(getResources());
+            if (detail == null) {
+                appLog(R.string.app_log_backup_failed_connectivity);
+            } else {
+                appLogMessage(getString(R.string.app_log_backup_failed_connectivity) + ": " + detail);
+            }
         } else if (state.isPermissionException()) {
             if (state.backupType != MANUAL) {
                 Bundle extras = new Bundle();
@@ -273,17 +322,23 @@ public class SmsBackupService extends ServiceBase {
     }
 
     private void scheduleNextBackup(BackupState state) {
-        if (state.backupType == REGULAR && getPreferences().isUseOldScheduler()) {
-            final Job nextSync = getBackupJobs().scheduleRegular();
-            if (nextSync != null) {
-                JobTrigger.ExecutionWindowTrigger trigger = (JobTrigger.ExecutionWindowTrigger) nextSync.getTrigger();
-                Date date = new Date(System.currentTimeMillis() + (trigger.getWindowStart() * 1000));
-                appLog(R.string.app_log_scheduled_next_sync,
-                        DateFormat.format("kk:mm", date));
-            } else {
-                appLog(R.string.app_log_no_next_sync);
-            }
-        } // else job already persisted
+        // Re-arm ContentUriTrigger + REGULAR if missing (e.g. after a cold start race).
+        // KEEP so we do not cancel an in-flight observer or reset an existing timer
+        // except when this was a REGULAR run (below).
+        getBackupJobs().ensureAutoBackupJobs();
+
+        if (state.backupType != REGULAR) {
+            return;
+        }
+        getBackupJobs().scheduleRegular();
+
+        final int nextInSeconds = getPreferences().getRegularTimeoutSecs();
+        if (getPreferences().isAutoBackupEnabled() && nextInSeconds > 0) {
+            final Date date = new Date(System.currentTimeMillis() + (nextInSeconds * 1000L));
+            appLog(R.string.app_log_scheduled_next_sync, DateFormat.format("kk:mm", date));
+        } else {
+            appLog(R.string.app_log_no_next_sync);
+        }
     }
 
     void notifyUser(int notificationId, NotificationCompat.Builder builder) {

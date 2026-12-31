@@ -1,7 +1,9 @@
 # SMS Backup+ <img src="https://raw.githubusercontent.com/jberkel/sms-backup-plus/master/metadata/play/assets/sms-backup.svg?sanitize=true" height="50px" alt="SMS Backup+ logo"/>
 
-> [!CAUTION]
-> **This is an unofficial experimental fork.** It is not affiliated with [jberkel](https://github.com/jberkel) or [henrichg](https://github.com/henrichg), and it is **not ready for daily use**. Automatic backup may still fail because the app currently relies on the deprecated Firebase JobDispatcher.
+[![CI](https://github.com/shomanjk/sms-backup-plus/actions/workflows/ci.yml/badge.svg)](https://github.com/shomanjk/sms-backup-plus/actions/workflows/ci.yml)
+
+> [!NOTE]
+> **This is an unofficial maintained fork.** It is not affiliated with [jberkel](https://github.com/jberkel) or [henrichg](https://github.com/henrichg). Automatic backup uses WorkManager and has been verified on the maintainer's device on Android 16; some OEM battery savers can still delay background jobs. **On Android 17, most RCS messages are skipped unless you allow access with a one-time `adb` command** (see [RCS](#RCS-support)).
 
 ## Fork lineage
 
@@ -9,15 +11,15 @@ This fork is based on [jberkel/sms-backup-plus](https://github.com/jberkel/sms-b
 
 ## Installing this fork
 
-This fork is **not available on the Google Play Store**. Build or install an APK from this fork only for testing.
+This fork is **not available on the Google Play Store**. Build or sideload an APK from this repository.
 
 > [!WARNING]
 > This fork uses the same application ID, `com.zegoggles.smssync`, as the Play Store app and henrichg builds. Uninstall either of those builds before installing this one, or installation will fail because of a signing-certificate mismatch. Uninstalling wipes local sync preferences. If your messages are already backed up in IMAP, choose **Skip** on the first backup to avoid uploading them again.
 
 ## Near-term roadmap
 
-1. Port henrichg's scheduler and receiver fixes.
-2. Replace Firebase JobDispatcher with WorkManager.
+1. ~~Port henrichg's scheduler and receiver fixes.~~
+2. ~~Replace Firebase JobDispatcher with WorkManager.~~ (in 0.2.0; maintainer device checks passed)
 3. Harden backup behavior for Android 14 and 15.
 
 See [ROADMAP.md](ROADMAP.md) for details.
@@ -154,7 +156,20 @@ separately for phone and calendar access.
 
 ### <a id="RCS-support">Rich Communication Services</a>
 
-[Rich Communication Services](https://en.wikipedia.org/wiki/Rich_Communication_Services) is currently not supported, nor are there any plans to support it.
+[Rich Communication Services](https://en.wikipedia.org/wiki/Rich_Communication_Services) messages are backed up when your messaging app stores them in Android's MMS
+database, as Google Messages does. They are counted as MMS, so keep MMS backup
+enabled. Restoring them is not supported.
+
+On Android 17, most RCS messages (and some SMS) are marked as restricted and
+hidden from backup apps. SMS Backup+ shows a warning when it can't read them.
+There is no setting for this on the phone; grant access from a computer with
+[adb](https://developer.android.com/tools/adb):
+
+    adb shell appops set com.zegoggles.smssync READ_RESTRICTED_MESSAGES allow
+
+You may need to run this again after reinstalling the app. Messages that were
+already skipped are not uploaded automatically.
+
 Rich Communication Services is also known as _RCS_, _Advanced Messaging_, _Advanced Communications_, _joyn_ or _Message+_.
 
 ### <a id="3rdparty">3rd party app integration</a>

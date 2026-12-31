@@ -7,13 +7,15 @@
   </head>
 
   <body>
-    <p><strong>Unofficial experimental fork</strong>
+    <p><strong>Unofficial maintained fork</strong>
       (<a href="https://github.com/shomanjk/sms-backup-plus">shomanjk/sms-backup-plus</a>).
       Not affiliated with
       <a href="https://github.com/jberkel">jberkel</a> or
       <a href="https://github.com/henrichg">henrichg</a>.
-      <strong>Not ready for daily use</strong> — automatic backup may still fail
-      until WorkManager replaces Firebase JobDispatcher.</p>
+      Automatic backup uses WorkManager. Some OEM battery savers can still
+      delay background jobs. On Android 17, most RCS messages are skipped
+      unless you allow access with an <code>adb</code> command; the app shows
+      a warning when this is needed.</p>
 
     <p>
       <small>Upstream author:
@@ -28,6 +30,26 @@
 
     <h3>New in this release:</h3>
     <ul class="news">
+      <li>0.2.6 — Warns when Android 17 hides restricted messages (most RCS
+        chats, some SMS) from backups, and shows the <code>adb</code> command
+        that allows access.</li>
+      <li>0.2.5 — Dropped the in-app “experimental / not ready for daily use”
+        warnings after device testing. Still an unofficial fork, not affiliated
+        with jberkel or henrichg.</li>
+      <li>0.2.4 — Transient IMAP/network connection aborts no longer post an
+        error notification; they are logged (with exception detail) and retried.
+        Auth, permission, and other messaging errors still notify as before.</li>
+      <li>0.2.3 — Internal cleanup: replaced deprecated Android APIs
+        (<code>stopForeground(boolean)</code>, no-arg <code>Handler</code>,
+        untyped <code>Bundle</code> parcelable getters). No user-visible change.</li>
+      <li>0.2.2 — Fix crash after WorkManager backup finish/cancel
+        (<code>stopForeground</code> on a manually constructed service).</li>
+      <li>0.2.1 — Fix stalled auto-backup: process start no longer cancels the
+        ContentUriTrigger / regular safety-net jobs that should stay armed.</li>
+      <li>0.2.0 — WorkManager replaces JobDispatcher. Incoming ContentUriTrigger
+        watches SMS and MMS; OEM network-constraint workaround so background
+        jobs are not stuck waiting on false CONNECTIVITY. Sync log and regular
+        reschedule fixed for WorkManager runs.</li>
       <li>0.1.4 — Prompt for Receive SMS/MMS when automatic backup is enabled so
         incoming messages can trigger backups.</li>
       <li>0.1.3 — Faster/more reliable IMAP to Gmail-style hosts (TLS SNI without

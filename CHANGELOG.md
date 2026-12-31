@@ -1,10 +1,10 @@
 # Changelog
 
-All notable changes to **this unofficial experimental fork**
+All notable changes to **this unofficial maintained fork**
 ([shomanjk/sms-backup-plus](https://github.com/shomanjk/sms-backup-plus))
 are documented in this file.
 
-This project uses its own SemVer (`0.x` while experimental). Version numbers
+This project uses its own SemVer (`0.x` while pre-1.0). Version numbers
 here are **not** jberkel SMS Backup+ releases and are independent of henrichg
 `1.7.0`.
 
@@ -12,12 +12,131 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.1.4] - 2026-07-14
+## [0.2.6] - 2026-12-30
+
+`versionCode` 1813.
+
+### Added
+
+- Warn when Android 17 hides restricted messages (most RCS chats, some SMS) from
+  the app. Backups used to skip them and still report success. The warning appears
+  on the main screen, after a manual backup, in the sync log, and once as a
+  notification. Tap it for the `adb` command that grants access.
+
+### Changed
+
+- README, Welcome, About, and ROADMAP: describe how RCS backup works and the
+  Android 17 restriction. Long-term device verification so far was on Android 16.
+
+## [0.2.5] - 2026-08-18
+
+`versionCode` 1812.
+
+### Changed
+
+- Drop in-app Welcome / What's new / About “experimental” and “not ready for
+  daily use” warnings after maintainer device testing. Keep unofficial-fork
+  and same-`applicationId` install notes. README matches.
+
+## [0.2.4] - 2026-08-18
+
+`versionCode` 1811.
+
+### Changed
+
+- Transient IMAP/network failures (`SocketException`, DNS failures, timeouts, and the
+  known “Unable to get IMAP prefix” Gmail glitch) are treated like other connectivity
+  skips: logged with exception detail and retried by WorkManager, without posting an
+  “SMSBackup+ error” notification. Auth, permission, and other messaging errors still
+  notify as before.
+
+## [0.2.3] - 2026-07-30
+
+`versionCode` 1810.
+
+### Changed
+
+- Replace deprecated `stopForeground(boolean)` with `stopForeground(STOP_FOREGROUND_REMOVE)`
+  in `SmsBackupService` / `SmsRestoreService`.
+- Replace deprecated no-arg `Handler()` with `Handler(Looper.getMainLooper())` in `App` and
+  `SMSBackupPreferenceFragment`.
+- Replace deprecated `Bundle.getParcelable(String)` / `getParcelableArray(String)` with the
+  type-safe `BundleCompat` equivalents in `Dialogs` and `AccountManagerAuthActivity`.
+- Replace deprecated `android.R.string.yes` / `no` with the already-localized,
+  non-deprecated `android.R.string.ok` / `cancel` (avoids shipping an
+  untranslated confirmation dialog in non-English locales).
+- Bump CI actions (`actions/upload-artifact` to v7, `mikepenz/action-junit-report` to v6) to
+  clear a Node 20 deprecation warning.
+
+## [0.2.2] - 2026-07-30
+
+`versionCode` 1809.
+
+### Fixed
+
+- Do not crash when a WorkManager-driven backup finishes or is canceled.
+  `SmsBackupWorker` constructs `SmsBackupService` outside the system lifecycle,
+  so `stopForeground()` / `stopSelf()` could throw `NullPointerException`
+  (`class name is null`) and kill the process after a successful run.
+
+## [0.2.1] - 2026-07-20
+
+`versionCode` 1808.
+
+### Fixed
+
+- Do not `cancelAll()` WorkManager jobs on every process start. Cold-starting for
+  a ContentUriTrigger previously cancelled the observer that woke the app
+  (dropping the SMS/MMS change) and could leave the 2‑hour REGULAR safety net
+  cancelled, so backups stalled until the UI was opened. Process start now
+  *ensures* jobs with `ExistingWorkPolicy.KEEP`; full cancel/reschedule remains
+  for auto-backup settings changes. After each backup, re-ensure jobs are armed.
+
+## [0.2.0] - 2026-07-17
+
+`versionCode` 1807.
+
+### Changed
+
+- Replaced Firebase JobDispatcher / AlarmManagerDriver with AndroidX WorkManager
+  (`SmsBackupWorker`, rewritten `BackupJobs`). Regular backups use unique
+  one-time work rescheduled after each run; incoming uses ContentUriTrigger
+  (primary) plus SMS/MMS broadcast receivers (secondary). ContentUriTrigger
+  watches `content://sms` and `content://mms` (RCS often writes to MMS).
+- Removed the “old scheduler” preference; WorkManager is the only scheduler.
+- Request `POST_NOTIFICATIONS` at launch on Android 13+ (optional for backup).
+- Calendar list uses `CALENDAR_DISPLAY_NAME` (Android 15+).
+- Unit tests: Robolectric 4.14.1 + WorkManager test helpers.
+
+### Fixed
+
+- WorkManager backups now call `SmsBackupService.onCreate()` /
+  `onDestroy()`, so the on-device sync log (`sms_backup_plus.log`) is written
+  again and regular backups re-schedule after each run.
+- Stop Otto `Object already registered` when leaving preference screens:
+  `MainSettings` unregisters in `onStop` (not `onDestroy`).
+- Flush sync-log writes so entries survive if the process is killed mid-backup.
+- Drop WorkManager/JobScheduler network constraints for backup + ContentUriTrigger
+  jobs (Samsung often leaves CONNECTIVITY unsatisfied in the background / batches
+  network jobs). Enforce wifi/connectivity in-process in `SmsBackupService` instead.
+- Incoming auto-backup no longer cancels itself when another SMS/MMS arrives
+  mid-run (`ExistingWorkPolicy.KEEP` for INCOMING). Also post WorkManager
+  `onStopped` cancel events on the main thread (Otto bus).
+
+### Notes
+
+- Physical-device RCS / Doze / OEM battery verification still required before
+  calling auto-backup reliable for daily use.
+
+## [0.1.4] - 2026-07-15
 
 `versionCode` 1806.
 
 ### Fixed
 
+- Calendar picker under Call log settings stays disabled when no calendars are
+  loaded after enabling sync; request read+write calendar permission, refresh the
+  list after grant, and show a clear “no calendars found” summary.
 - Prompt for `READ_SMS` / `RECEIVE_SMS` / `RECEIVE_MMS` when automatic backup is
   enabled so incoming-message triggers can schedule backups (read-only SMS grant
   is not enough). Show an in-app explanation before the system dialog, avoid a
@@ -104,8 +223,10 @@ Play release `1.5.11`; tree was labeled `1.6.0-BETA2`). Ports functional Android
 
 ### Notes
 
-Still outstanding: WorkManager migration (Phase 2); fuller Android 14/15
-runtime hardening and device testing (Phase 3); `targetSdk` 36 when appropriate.
+Historical entry for the fork’s initial cut. Later 0.2.0 WorkManager work
+supersedes the JobDispatcher bridge. Remaining: physical RCS/OEM verify
+(Phase 2) and fuller Android 14/15 device testing (Phase 3).
+
 
 ## Older history
 

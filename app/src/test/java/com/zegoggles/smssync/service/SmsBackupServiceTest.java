@@ -51,6 +51,7 @@ public class SmsBackupServiceTest {
     ShadowConnectivityManager shadowConnectivityManager;
     ShadowWifiManager shadowWifiManager;
     List<NotificationCompat.Builder> sentNotifications;
+    boolean restrictedAccessMissing;
 
     @Mock AuthPreferences authPreferences;
     @Mock Preferences preferences;
@@ -68,6 +69,7 @@ public class SmsBackupServiceTest {
             @Override protected BackupJobs getBackupJobs() { return backupJobs; }
             @Override protected Preferences getPreferences() { return preferences; }
             @Override public int checkPermission(String permission, int pid, int uid) { return PERMISSION_GRANTED; }
+            @Override protected boolean isRestrictedMessageAccessMissing() { return restrictedAccessMissing; }
             @Override protected AuthPreferences getAuthPreferences() { return authPreferences; }
             @Override protected void notifyUser(int icon, NotificationCompat.Builder builder) {
                 sentNotifications.add(builder);
@@ -81,7 +83,6 @@ public class SmsBackupServiceTest {
         when(authPreferences.getStoreUri()).thenReturn("imap+ssl+://xoauth:foooo@imap.gmail.com:993");
         when(authPreferences.isLoginInformationSet()).thenReturn(true);
         when(preferences.getBackupContactGroup()).thenReturn(ContactGroup.EVERYBODY);
-        when(preferences.isUseOldScheduler()).thenReturn(true);
         when(preferences.getDataTypePreferences()).thenReturn(dataTypePreferences);
         when(dataTypePreferences.enabled()).thenReturn(EnumSet.of(DataType.SMS));
     }
@@ -106,14 +107,14 @@ public class SmsBackupServiceTest {
         assertThat(service.getState().exception).isInstanceOf(NoConnectionException.class);
     }
 
-    @Test public void shouldNotCheckForConnectivityBeforeBackingUpWithNewScheduler() throws Exception {
-        when(preferences.isUseOldScheduler()).thenReturn(false);
-
+    @Test public void shouldCheckForConnectivityForRegularWorkManagerBackup() throws Exception {
         Intent intent = new Intent(REGULAR.name());
         shadowConnectivityManager.setActiveNetworkInfo(null);
         shadowConnectivityManager.setBackgroundDataSetting(true);
         service.handleIntent(intent);
-        verify(backupTask).execute(any(BackupConfig.class));
+
+        verifyZeroInteractions(backupTask);
+        assertThat(service.getState().exception).isInstanceOf(NoConnectionException.class);
     }
 
     @Test public void shouldCheckForWifiConnectivity() throws Exception {
@@ -172,6 +173,8 @@ public class SmsBackupServiceTest {
 
     @Test public void shouldScheduleNextRegularBackupAfterFinished() throws Exception {
         shadowConnectivityManager.setBackgroundDataSetting(true);
+        when(preferences.isAutoBackupEnabled()).thenReturn(true);
+        when(preferences.getRegularTimeoutSecs()).thenReturn(7200);
         Intent intent = new Intent(REGULAR.name());
         service.handleIntent(intent);
 
@@ -205,6 +208,40 @@ public class SmsBackupServiceTest {
 
         assertThat(shadowOf(service).isStoppedBySelf()).isTrue();
         assertThat(shadowOf(service).isForegroundStopped()).isTrue();
+    }
+
+    @Test public void shouldNotifyOnceAndStillBackUpWhenRestrictedMessagesAreHidden() throws Exception {
+        restrictedAccessMissing = true;
+        service.handleIntent(new Intent(MANUAL.name()));
+
+        verify(backupTask).execute(any(BackupConfig.class));
+        assertThat(sentNotifications).hasSize(1);
+        verify(preferences).setRestrictedMessagesNotified(true);
+    }
+
+    @Test public void shouldNotRepeatRestrictedMessagesNotification() throws Exception {
+        restrictedAccessMissing = true;
+        when(preferences.isRestrictedMessagesNotified()).thenReturn(true);
+        service.handleIntent(new Intent(MANUAL.name()));
+
+        verify(backupTask).execute(any(BackupConfig.class));
+        assertThat(sentNotifications).isEmpty();
+    }
+
+    @Test public void shouldResetRestrictedMessagesNotificationOnceAccessIsGranted() throws Exception {
+        when(preferences.isRestrictedMessagesNotified()).thenReturn(true);
+        service.handleIntent(new Intent(MANUAL.name()));
+
+        assertThat(sentNotifications).isEmpty();
+        verify(preferences).setRestrictedMessagesNotified(false);
+    }
+
+    @Test public void shouldNotWarnAboutRestrictedMessagesForCallLogOnly() throws Exception {
+        restrictedAccessMissing = true;
+        when(dataTypePreferences.enabled()).thenReturn(EnumSet.of(DataType.CALLLOG));
+        service.handleIntent(new Intent(MANUAL.name()));
+
+        assertThat(sentNotifications).isEmpty();
     }
 
     private void assertNotificationShown(CharSequence title, CharSequence message) {
