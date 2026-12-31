@@ -31,6 +31,7 @@ import com.google.common.util.concurrent.ListenableFuture;
 import com.squareup.otto.Subscribe;
 import com.zegoggles.smssync.App;
 import com.zegoggles.smssync.service.exception.MissingPermissionException;
+import com.zegoggles.smssync.service.exception.RequiresLoginException;
 import com.zegoggles.smssync.service.state.BackupState;
 import com.zegoggles.smssync.service.state.SmsSyncState;
 
@@ -87,21 +88,56 @@ public class SmsBackupWorkerTest {
         assertNotScheduled(REGULAR.name());
     }
 
-    @Test public void shouldPostSystemCancelEventWhenStopped() {
-        SmsBackupWorker worker = buildWorker(new Data.Builder()
-            .putString(DATA_BACKUP_TYPE, REGULAR.name())
-            .build());
-        RecordingListener listener = new RecordingListener();
-        App.register(listener);
-        try {
-            worker.onStopped();
-            Shadows.shadowOf(Looper.getMainLooper()).idle();
-        } finally {
-            App.unregister(listener);
-        }
+    @Test public void shouldPostSystemCancelEventWhenStoppedDuringItsBackup() {
+        CancelEvent event = cancelEventWhenStopped(startedWorker(INCOMING));
 
-        assertThat(listener.cancelEvent).isNotNull();
-        assertThat(listener.cancelEvent.mayInterruptIfRunning()).isTrue();
+        assertThat(event).isNotNull();
+        assertThat(event.mayInterruptIfRunning()).isTrue();
+    }
+
+    @Test @Config(sdk = Build.VERSION_CODES.N)
+    public void shouldNotCancelOtherBackupsWhenContentTriggerIsStopped() throws Exception {
+        SmsBackupWorker worker = buildWorker(new Data.Builder()
+            .putString(DATA_BACKUP_TYPE, INCOMING.name())
+            .putBoolean(DATA_CONTENT_TRIGGER, true)
+            .build());
+        worker.startWork().get();
+
+        assertThat(cancelEventWhenStopped(worker)).isNull();
+    }
+
+    @Test public void shouldNotCancelOtherBackupsWhenStoppedAfterFinishing() {
+        TestWorker worker = startedWorker(INCOMING);
+        worker.backupStateChanged(state(FINISHED_BACKUP, INCOMING, null));
+
+        assertThat(cancelEventWhenStopped(worker)).isNull();
+    }
+
+    @Test public void shouldRetryLaterWithoutStartingWhenAnotherOperationIsRunning() throws Exception {
+        TestWorker worker = buildTestWorker(INCOMING);
+        worker.busy = true;
+        worker.future = worker.startWork();
+
+        assertThat(worker.future.isDone()).isTrue();
+        assertThat(worker.future.get()).isEqualTo(Result.retry());
+        assertThat(worker.started).isFalse();
+        assertThat(cancelEventWhenStopped(worker)).isNull();
+    }
+
+    @Test public void shouldLimitQuickRetriesOfRegularBackups() {
+        final int max = SmsBackupWorker.MAX_REGULAR_RETRIES;
+        BackupState regular = state(ERROR, REGULAR, new RuntimeException("boom"));
+        BackupState incoming = state(ERROR, INCOMING, new RuntimeException("boom"));
+
+        assertThat(SmsBackupWorker.shouldRetry(regular, 0)).isTrue();
+        assertThat(SmsBackupWorker.shouldRetry(regular, max - 1)).isTrue();
+        assertThat(SmsBackupWorker.shouldRetry(regular, max)).isFalse();
+        assertThat(SmsBackupWorker.shouldRetry(incoming, max)).isTrue();
+    }
+
+    @Test public void shouldNotQuicklyRetryRegularBackupsAfterLoginProblems() {
+        assertThat(SmsBackupWorker.shouldRetry(
+            state(ERROR, REGULAR, new RequiresLoginException()), 0)).isFalse();
     }
 
     @Test public void shouldIgnoreBackupStateBeforeWorkStarted() {
@@ -155,13 +191,29 @@ public class SmsBackupWorkerTest {
             .build();
     }
 
-    private TestWorker startedWorker(BackupType backupType) {
-        TestWorker worker = TestListenableWorkerBuilder
+    private TestWorker buildTestWorker(BackupType backupType) {
+        return TestListenableWorkerBuilder
             .from(RuntimeEnvironment.getApplication(), TestWorker.class)
             .setInputData(new Data.Builder().putString(DATA_BACKUP_TYPE, backupType.name()).build())
             .build();
+    }
+
+    private TestWorker startedWorker(BackupType backupType) {
+        TestWorker worker = buildTestWorker(backupType);
         worker.future = worker.startWork();
         return worker;
+    }
+
+    private CancelEvent cancelEventWhenStopped(SmsBackupWorker worker) {
+        RecordingListener listener = new RecordingListener();
+        App.register(listener);
+        try {
+            worker.onStopped();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+        } finally {
+            App.unregister(listener);
+        }
+        return listener.cancelEvent;
     }
 
     private BackupState state(SmsSyncState syncState, BackupType type, Exception exception) {
@@ -192,6 +244,8 @@ public class SmsBackupWorkerTest {
 
     public static class TestWorker extends SmsBackupWorker {
         ListenableFuture<Result> future;
+        boolean busy;
+        boolean started;
 
         public TestWorker(@NonNull Context context, @NonNull WorkerParameters params) {
             super(context, params);
@@ -199,6 +253,11 @@ public class SmsBackupWorkerTest {
 
         @Override protected void startBackup(String backupType) {
             // leave future pending until a BackupState is delivered
+            started = true;
+        }
+
+        @Override protected boolean isBusy() {
+            return busy;
         }
     }
 }

@@ -30,6 +30,9 @@
 
     <h3>New in this release:</h3>
     <ul class="news">
+      <li>0.2.7 — Fix incoming messages cancelling a running backup or restore.
+        Scheduled backups that fail now retry within minutes instead of waiting
+        for the next interval.</li>
       <li>0.2.6 — Warns when Android 17 hides restricted messages (most RCS
         chats, some SMS) from backups, and shows the <code>adb</code> command
         that allows access.</li>

@@ -12,6 +12,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-30
+
+`versionCode` 1814.
+
+### Fixed
+
+- An incoming message could cancel a running backup or restore. A background job
+  now only cancels the backup it started. If another backup or restore is already
+  running, the job tries again later instead of queueing behind it.
+- A scheduled backup that failed, for example because of a dropped connection,
+  waited for the next regular interval. It now gets up to four quick retries
+  first (after 30 seconds, then 1, 2, and 4 minutes). Login problems are not
+  retried quickly.
+
 ## [0.2.6] - 2026-12-30
 
 `versionCode` 1813.
