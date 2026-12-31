@@ -30,6 +30,9 @@
 
     <h3>New in this release:</h3>
     <ul class="news">
+      <li>0.2.8 — Fix RCS/MMS messages sent or received in the same second being
+        left out of the backup. Messages already missing are not added
+        automatically.</li>
       <li>0.2.7 — Fix incoming messages cancelling a running backup or restore.
         Scheduled backups that fail now retry within minutes instead of waiting
         for the next interval.</li>

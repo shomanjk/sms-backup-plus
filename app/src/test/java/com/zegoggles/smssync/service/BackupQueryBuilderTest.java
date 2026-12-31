@@ -1,5 +1,7 @@
 package com.zegoggles.smssync.service;
 
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import com.zegoggles.smssync.contacts.ContactGroupIds;
 import com.zegoggles.smssync.mail.DataType;
@@ -9,6 +11,12 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.robolectric.RobolectricTestRunner;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.TreeSet;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.zegoggles.smssync.mail.DataType.CALLLOG;
@@ -111,5 +119,34 @@ public class BackupQueryBuilderTest {
         assertThat(query.selection).isNull();
         assertThat(query.selectionArgs).isNull();
         assertThat(query.sortOrder).isEqualTo("date DESC LIMIT 1");
+    }
+
+    @Test public void shouldIncludeMMSWithSameDateNotBackedUpYet() throws Exception {
+        when(dataTypePreferences.getMaxSyncedDate(MMS)).thenReturn(1798328880000L);
+        when(dataTypePreferences.getMostRecentSyncedMmsIds()).thenReturn(new TreeSet<Long>(Arrays.asList(7L, 9L)));
+
+        BackupQueryBuilder.Query query = builder.buildQueryForDataType(MMS, null, 200);
+
+        assertThat(query.selection).isEqualTo("(date > ? OR (date = ? AND _id NOT IN (7,9))) AND m_type <> ?");
+        assertThat(query.selectionArgs).asList().containsExactly("1798328880", "1798328880", "134").inOrder();
+    }
+
+    @Test public void shouldSelectOnlyMMSNotBackedUpYet() throws Exception {
+        when(dataTypePreferences.getMaxSyncedDate(MMS)).thenReturn(100000L);
+        when(dataTypePreferences.getMostRecentSyncedMmsIds()).thenReturn(Collections.singleton(2L));
+        BackupQueryBuilder.Query query = builder.buildQueryForDataType(MMS, null, 200);
+
+        SQLiteDatabase db = SQLiteDatabase.create(null);
+        try {
+            db.execSQL("CREATE TABLE pdu (_id INTEGER, date INTEGER, m_type INTEGER)");
+            db.execSQL("INSERT INTO pdu VALUES (1, 99, 132), (2, 100, 132), (3, 100, 128), (4, 100, 134), (5, 101, 132)");
+            Cursor cursor = db.query("pdu", null, query.selection, query.selectionArgs, null, null, query.sortOrder);
+            List<Long> ids = new ArrayList<Long>();
+            while (cursor.moveToNext()) ids.add(cursor.getLong(0));
+            cursor.close();
+            assertThat(ids).containsExactly(3L, 5L).inOrder();
+        } finally {
+            db.close();
+        }
     }
 }

@@ -8,6 +8,7 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.fsck.k9.mail.Address;
 import com.fsck.k9.mail.BodyPart;
@@ -18,6 +19,11 @@ import com.zegoggles.smssync.Consts;
 import com.zegoggles.smssync.MmsConsts;
 import com.zegoggles.smssync.preferences.AddressStyle;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.Charset;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -150,6 +156,53 @@ class MmsSupport {
         }
 
         return new MmsDetails(inbound, sender, recipients, rawAddresses);
+    }
+
+    /**
+     * MMS/RCS dates only have a resolution of one second, so date, address and message box do not
+     * identify a message. The transaction id usually does, but it can be missing, or shared
+     * by several messages of a group chat. The content is therefore always included.
+     *
+     * The provider's row id is not used, it changes when messages are moved to another phone.
+     */
+    static String getUniqueKey(@Nullable String transactionId, List<BodyPart> parts) throws MessagingException {
+        try {
+            final MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            update(digest, transactionId);
+            for (BodyPart part : parts) {
+                update(digest, part.getContentType());
+                final MessageDigest content = MessageDigest.getInstance("SHA-256");
+                final InputStream is = part.getBody() == null ? null : part.getBody().getInputStream();
+                if (is != null) {
+                    try {
+                        final byte[] buffer = new byte[8192];
+                        int n;
+                        while ((n = is.read(buffer)) != -1) {
+                            content.update(buffer, 0, n);
+                        }
+                    } finally {
+                        is.close();
+                    }
+                }
+                digest.update(content.digest());
+            }
+            final StringBuilder sb = new StringBuilder();
+            for (byte b : digest.digest()) {
+                sb.append(String.format(Locale.ENGLISH, "%02x", b));
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
+        } catch (IOException e) {
+            throw new MessagingException("could not read MMS part", e);
+        }
+    }
+
+    private static void update(MessageDigest digest, @Nullable String value) {
+        if (value != null) {
+            digest.update(value.getBytes(Charset.forName("UTF-8")));
+        }
+        digest.update((byte) 0); // separator
     }
 
     public List<BodyPart> getMMSBodyParts(final Uri uriPart) throws MessagingException {

@@ -3,6 +3,8 @@ package com.zegoggles.smssync.service;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.AsyncTask;
+import android.provider.Telephony;
+import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import android.util.Log;
 import com.fsck.k9.mail.AuthenticationFailedException;
@@ -25,6 +27,7 @@ import com.zegoggles.smssync.mail.DataType;
 import com.zegoggles.smssync.mail.MessageConverter;
 import com.zegoggles.smssync.mail.PersonLookup;
 import com.zegoggles.smssync.preferences.AuthPreferences;
+import com.zegoggles.smssync.preferences.DataTypePreferences;
 import com.zegoggles.smssync.preferences.Preferences;
 import com.zegoggles.smssync.service.state.BackupState;
 import com.zegoggles.smssync.service.state.SmsSyncState;
@@ -282,7 +285,7 @@ class BackupTask extends AsyncTask<BackupConfig, BackupState, BackupState> {
                     if (cursor.type == CALLLOG && calendarSyncer != null) {
                         calendarSyncer.syncCalendar(result);
                     }
-                    preferences.getDataTypePreferences().setMaxSyncedDate(cursor.type, result.getMaxDate());
+                    saveSyncPosition(cursor.type, result);
                     backedUpItems += messages.size();
                 } else {
                     Log.w(TAG, "no messages converted");
@@ -298,6 +301,17 @@ class BackupTask extends AsyncTask<BackupConfig, BackupState, BackupState> {
                     backupType, null, null);
         } finally {
             store.closeFolders();
+        }
+    }
+
+    private void saveSyncPosition(DataType type, ConversionResult result) {
+        final DataTypePreferences dataTypePreferences = preferences.getDataTypePreferences();
+        final String id = result.getMapList().get(0).get(Telephony.BaseMmsColumns._ID);
+        // messages are converted one at a time
+        if (type == MMS && result.size() == 1 && id != null && TextUtils.isDigitsOnly(id) && id.length() > 0) {
+            dataTypePreferences.setSyncedMms(result.getMaxDate(), Long.parseLong(id));
+        } else {
+            dataTypePreferences.setMaxSyncedDate(type, result.getMaxDate());
         }
     }
 

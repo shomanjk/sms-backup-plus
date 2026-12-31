@@ -258,4 +258,20 @@ public class BackupTaskTest {
     private void mockAllFetchEmpty() {
         when(fetcher.getItemsForDataType(any(DataType.class), any(ContactGroupIds.class), anyInt())).thenReturn(emptyCursor());
     }
+
+    @Test public void shouldRememberIdOfBackedUpMms() throws Exception {
+        mockFetch(MMS, 1);
+        when(store.getFolder(notNull(DataType.class), same(dataTypePreferences))).thenReturn(folder);
+        HashMap<String, String> map = new HashMap<String, String>();
+        map.put("_id", "42");
+        MimeMessage message = new MimeMessage();
+        message.setHeader("X-smssync-date", "100");
+        ConversionResult result = new ConversionResult(MMS);
+        result.add(message, map);
+        when(converter.convertMessages(any(Cursor.class), eq(MMS))).thenReturn(result);
+
+        task.doInBackground(getBackupConfig(EnumSet.of(MMS)));
+
+        verify(dataTypePreferences).setSyncedMms(100, 42);
+    }
 }

@@ -176,10 +176,12 @@ class MessageGenerator {
         // Tip - if you want to try different strategies for computing mmsThreadId against the same messages,
         // make sure to generate a new MESSAGE_ID as well. It seems like gmail caches REFERENCES if you reuse the same MESSAGE_ID.
 
-        headerGenerator.setHeaders(msg, msgMap, DataType.MMS, details.getFirstRawAddress(), mmsThreadId, sentDate, msg_box);
+        final List<BodyPart> parts = mmsSupport.getMMSBodyParts(Uri.withAppendedPath(mmsUri, MMS_PART));
+        final String uniqueKey = MmsSupport.getUniqueKey(msgMap.get(Telephony.BaseMmsColumns.TRANSACTION_ID), parts);
+        headerGenerator.setHeaders(msg, msgMap, DataType.MMS, details.getFirstRawAddress(), mmsThreadId, sentDate, msg_box, uniqueKey);
         MimeMultipart body = MimeMultipart.newInstance();
 
-        for (BodyPart p : mmsSupport.getMMSBodyParts(Uri.withAppendedPath(mmsUri, MMS_PART))) {
+        for (BodyPart p : parts) {
             body.addBodyPart(p);
         }
 

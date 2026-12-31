@@ -70,4 +70,39 @@ public class PreferencesTest {
         assertThat(preferences.consumeVersionDialog()).isEqualTo(UPGRADE);
         assertThat(preferences.consumeVersionDialog()).isEqualTo(NONE);
     }
+
+    @Test public void shouldRememberAllMmsBackedUpForMostRecentDate() {
+        final DataTypePreferences prefs = preferences.getDataTypePreferences();
+        prefs.setSyncedMms(100, 1);
+        prefs.setSyncedMms(100, 2);
+        assertThat(prefs.getMaxSyncedDate(MMS)).isEqualTo(100000L);
+        assertThat(prefs.getMostRecentSyncedMmsIds()).containsExactly(1L, 2L);
+
+        prefs.setSyncedMms(101, 3);
+        assertThat(prefs.getMostRecentSyncedMmsIds()).containsExactly(3L);
+    }
+
+    @Test public void shouldNotKnowMmsIdsAfterUpgradeOrSkip() {
+        final DataTypePreferences prefs = preferences.getDataTypePreferences();
+        assertThat(prefs.getMostRecentSyncedMmsIds()).isEmpty();
+        prefs.setSyncedMms(100, 1);
+        prefs.setMaxSyncedDate(MMS, 100);
+        assertThat(prefs.getMostRecentSyncedMmsIds()).isEmpty();
+    }
+
+    @Test public void shouldIgnoreMmsIdsIfDateWasChangedByOlderVersion() {
+        final DataTypePreferences prefs = preferences.getDataTypePreferences();
+        prefs.setSyncedMms(100, 1);
+        PreferenceManager.getDefaultSharedPreferences(RuntimeEnvironment.application)
+                .edit().putLong(MMS.maxSyncedPreference, 200).commit();
+        assertThat(prefs.getMostRecentSyncedMmsIds()).isEmpty();
+    }
+
+    @Test public void shouldClearMmsIdsWithLastSyncData() {
+        final DataTypePreferences prefs = preferences.getDataTypePreferences();
+        prefs.setSyncedMms(100, 1);
+        prefs.clearLastSyncData();
+        assertThat(prefs.getMostRecentSyncedMmsIds()).isEmpty();
+        assertThat(preferences.isFirstBackup()).isTrue();
+    }
 }
