@@ -3,7 +3,7 @@
 [![CI](https://github.com/shomanjk/sms-backup-plus/actions/workflows/ci.yml/badge.svg)](https://github.com/shomanjk/sms-backup-plus/actions/workflows/ci.yml)
 
 > [!NOTE]
-> **This is an unofficial maintained fork.** It is not affiliated with [jberkel](https://github.com/jberkel) or [henrichg](https://github.com/henrichg). Automatic backup uses WorkManager and has been verified on the maintainer's device on Android 16; some OEM battery savers can still delay background jobs. **On Android 17, most RCS messages are skipped unless you allow access with a one-time `adb` command** (see [RCS](#RCS-support)).
+> **This is an unofficial maintained fork.** It is not affiliated with [jberkel](https://github.com/jberkel) or [henrichg](https://github.com/henrichg). Automatic backup uses WorkManager and has been verified on the maintainer's device on Android 16; some OEM battery savers can still delay background jobs. **On Android 17, most RCS messages are skipped unless you allow access with a one-time `adb` command** (see [RCS](#rcs-support)).
 
 ## Fork lineage
 
@@ -154,7 +154,7 @@ do so as well.
 👉 1.5.11: Call log backup is disabled by default. Permissions need to be confirmed
 separately for phone and calendar access.
 
-### <a id="RCS-support">Rich Communication Services</a>
+### <a id="rcs-support">Rich Communication Services</a>
 
 [Rich Communication Services](https://en.wikipedia.org/wiki/Rich_Communication_Services) messages are backed up when your messaging app stores them in Android's MMS
 database, as Google Messages does. They are counted as MMS, so keep MMS backup
@@ -219,7 +219,7 @@ to help.
     * [I get the error "Trust anchor for certification path not found"](#faq-backup-untrusted-certificate)
   * [Restore questions](#faq-restore)
     * [Why does SMS Backup+ ask to become the default SMS app?](#faq-restore-default-app)
-    * [Are there any plans to support restoring of MMS?](#faq-restore-MMS)
+    * [Are there any plans to support restoring of MMS?](#faq-restore-mms)
     * [I'm not able to restore all of my (insert huge number) messages!](#faq-restore-many-messages)
     * [How do I restore the last N weeks / N messages?](#faq-restore-partial)
     * [The timestamps of the restored messages is wrong / the messages are not restored in the right order](#faq-restore-reversed)
@@ -396,7 +396,7 @@ be asked to set the previous choice (usually "Messaging") back as default.
 ⚠️ This last step is important, if you don't set the old default back you might
 lose new messages.
 
-#### <a id="faq-restore-MMS">Are there any plans to support restoring of MMS?</a>
+#### <a id="faq-restore-mms">Are there any plans to support restoring of MMS?</a>
 
 No, for a variety of reasons: MMS are highly carrier-dependent, documentation is lacking and the
 Android Emulator does not support them.
