@@ -30,7 +30,8 @@ Phase 2 code + maintainer device checks are done. Broader OEM/Doze claims wait o
 - [x] FGS `dataSync` + typed FGS permission (already present).
 - [x] Calendar `CALENDAR_DISPLAY_NAME` for Android 15+ list population.
 - [x] Warn when Android 17 hides restricted messages (most RCS chats, some SMS) from backups.
-- [ ] Android 17 device confirmation: warning UI, and automatic RCS backup once `READ_RESTRICTED_MESSAGES` is allowed.
+- [x] Android 17 device confirmation: warning UI, and automatic RCS backup once `READ_RESTRICTED_MESSAGES` is allowed.
+  Checked on the maintainer's Samsung SM-S936U (2026-12-30). Other Android 17 devices are untested.
 - Audit remaining exact-alarm UX (permission currently unused after WorkManager).
 - Validate restricted-settings / battery optimization on clean installs and upgrades.
 - Test battery optimization, Doze, reboot, connectivity changes, and long-running backups on Android 14 and 15.
