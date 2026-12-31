@@ -118,17 +118,33 @@ class BackupQueryBuilder {
             // NB: max synced date is stored in seconds since epoch in database
             maxSynced = (long) (maxSynced / 1000d);
         }
+        final Set<Long> syncedIds = preferences.getMostRecentSyncedMmsIds();
+        final String dateSelection;
+        final String[] selectionArgs;
+        if (syncedIds.isEmpty()) {
+            dateSelection = String.format(Locale.ENGLISH, "%s > ?", Telephony.BaseMmsColumns.DATE);
+            selectionArgs = new String[] { String.valueOf(maxSynced), MmsConsts.DELIVERY_REPORT };
+        } else {
+            // Several messages can have the same date, include those which have not been backed up yet.
+            dateSelection = String.format(Locale.ENGLISH, "(%s > ? OR (%s = ? AND %s NOT IN (%s)))",
+                    Telephony.BaseMmsColumns.DATE,
+                    Telephony.BaseMmsColumns.DATE,
+                    Telephony.BaseMmsColumns._ID,
+                    TextUtils.join(",", syncedIds));
+            selectionArgs = new String[] {
+                String.valueOf(maxSynced),
+                String.valueOf(maxSynced),
+                MmsConsts.DELIVERY_REPORT
+            };
+        }
         return new Query(
             Consts.MMS_PROVIDER,
             null,
-            String.format(Locale.ENGLISH, "%s > ? AND %s <> ? %s",
-                    Telephony.BaseMmsColumns.DATE,
+            String.format(Locale.ENGLISH, "%s AND %s <> ? %s",
+                    dateSelection,
                     Telephony.BaseMmsColumns.MESSAGE_TYPE,
                     groupSelection(DataType.MMS, group)).trim(),
-            new String[] {
-                String.valueOf(maxSynced),
-                MmsConsts.DELIVERY_REPORT
-            },
+            selectionArgs,
             max);
     }
 

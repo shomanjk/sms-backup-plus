@@ -5,6 +5,7 @@ import android.provider.Telephony;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import com.fsck.k9.mail.Message;
 import com.fsck.k9.mail.MessagingException;
 
@@ -42,12 +43,27 @@ class HeaderGenerator {
                            final String referenceId,
                            final Date sentDate,
                            final int status) throws MessagingException {
+        setHeaders(message, msgMap, dataType, address, referenceId, sentDate, status, null);
+    }
+
+    /**
+     * @param uniqueKey distinguishes messages which share date, address and status, or null.
+     *                  Needed for MMS/RCS, where dates only have a resolution of one second.
+     */
+    public void setHeaders(final Message message,
+                           final Map<String, String> msgMap,
+                           final DataType dataType,
+                           final String address,
+                           final String referenceId,
+                           final Date sentDate,
+                           final int status,
+                           final @Nullable String uniqueKey) throws MessagingException {
 
         message.setHeader(Headers.REFERENCES, String.format(REFERENCE_UID_TEMPLATE, reference, referenceId));
         // "v2" effectively versions how we hash each message.
         // This goes along with a fix for how MMS messages are grouped, and allows users to
         // reset the app state and re-backup their existing messages to fix older threads.
-        message.setHeader(Headers.MESSAGE_ID, createMessageId(sentDate, address + "v2", status));
+        message.setHeader(Headers.MESSAGE_ID, createMessageId(sentDate, address + "v2", status, uniqueKey));
         message.setHeader(Headers.ADDRESS,  sanitize(address));
         message.setHeader(Headers.DATATYPE, dataType.toString());
         message.setHeader(Headers.BACKUP_TIME, toGMTString(new Date()));
@@ -103,9 +119,10 @@ class HeaderGenerator {
      * @param sent    email send date
      * @param address the email address
      * @param type    the type
+     * @param uniqueKey additional input to tell apart messages with the same date, or null
      * @return the message-id
      */
-    private static String createMessageId(Date sent, String address, int type) {
+    private static String createMessageId(Date sent, String address, int type, @Nullable String uniqueKey) {
         try {
             final MessageDigest digest = MessageDigest.getInstance("MD5");
 
@@ -114,6 +131,9 @@ class HeaderGenerator {
                 digest.update(address.getBytes(UTF_8));
             }
             digest.update(Integer.toString(type).getBytes(UTF_8));
+            if (uniqueKey != null) {
+                digest.update(uniqueKey.getBytes(UTF_8));
+            }
 
             final StringBuilder sb = new StringBuilder();
             for (byte b : digest.digest()) {

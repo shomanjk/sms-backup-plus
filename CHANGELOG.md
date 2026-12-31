@@ -12,6 +12,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-30
+
+`versionCode` 1815.
+
+### Fixed
+
+- RCS/MMS messages sent or received within the same second could be missing from
+  the backup. Their dates only have a resolution of one second, which caused two
+  problems:
+  - Different messages could get the same `Message-ID`, and Gmail may then keep
+    only one of them. The ID now also depends on the message's transaction ID and
+    content.
+  - Messages with the same date as the last one backed up were never looked at
+    again. The app now remembers which messages of that second it has backed up,
+    and picks up the others on the next backup.
+
+### Known issues
+
+- Messages which are already missing are not added automatically.
+- RCS/MMS messages backed up by earlier versions have a different `Message-ID`.
+  Backing them up again, for example after clearing the app's data, creates
+  duplicates. Use **Skip** on the first backup to avoid this.
+
 ## [0.2.7] - 2026-12-30
 
 `versionCode` 1814.

@@ -116,4 +116,20 @@ public class HeaderGeneratorTest {
 
         generator.setHeaders(message, map, DataType.SMS, null, "0", sent, 0);
     }
+
+    @Test public void shouldGenerateDifferentMessageIdsForDifferentKeys() throws Exception {
+        assertThat(messageId("a")).isEqualTo(messageId("a"));
+        assertThat(messageId("a")).isNotEqualTo(messageId("b"));
+    }
+
+    @Test public void shouldNotChangeMessageIdWithoutKey() throws Exception {
+        // must stay the same, otherwise messages which are backed up again get duplicated
+        assertThat(messageId(null)).isEqualTo("<08b445419c7bbd3562c1d6d09c751184@sms-backup-plus.local>");
+    }
+
+    private String messageId(String uniqueKey) throws Exception {
+        Message message = new MimeMessage();
+        generator.setHeaders(message, new HashMap<String, String>(), DataType.MMS, "1234", "0", new Date(100000L), 1, uniqueKey);
+        return message.getMessageId();
+    }
 }
